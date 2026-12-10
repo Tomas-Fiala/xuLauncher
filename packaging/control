@@ -1,0 +1,11 @@
+Package: xulauncher
+Version: 0.2.0
+Section: x11
+Priority: optional
+Architecture: all
+Maintainer: xuLauncher local packaging <xulauncher@localhost>
+Depends: python3 (>= 3.10), python3-cairo, python3-gi, python3-xcffib,
+ gir1.2-gtk-3.0, gir1.2-keybinder-3.0, gir1.2-wnck-3.0 (>= 43)
+Description: GTK dock for X11 desktops
+ xuLauncher provides a bottom dock with pinned applications, window previews,
+ application search and global keyboard shortcuts.

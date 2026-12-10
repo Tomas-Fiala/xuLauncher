@@ -1,2 +1,48 @@
 # xuLauncher
-A keyboard-friendly GTK dock for Xubuntu and other X11 desktops.
+
+**English** · [Čeština](README.cs.md)
+
+xuLauncher is a GTK dock for Xubuntu and other X11 desktops. It sits at the center of the primary monitor's bottom edge and gives you quick access to pinned apps, open windows, and application search.
+
+## Install on Xubuntu
+
+Download the `.deb` from [the v0.2.0 release](https://github.com/Tomas-Fiala/xuLauncher/releases/tag/v0.2.0), then run this command in the download directory.
+
+```bash
+sudo apt install ./xulauncher_0.2.0_all.deb
+```
+
+In an X11 session, open **xuLauncher** from the application menu or run `xulauncher`. The dock requires GTK 3 and libwnck 43 or newer.
+
+## Features
+
+- **Pinned and running apps.** Right-click the clock or dock menu button to pin an app or open settings. Drag pinned icons to reorder them. The first ten pins get number shortcuts. Running apps also appear in the dock.
+- **Window selection.** Hover over or click an app icon with several open windows to choose a window from a list or thumbnail previews. Selecting a visible window minimizes it. Selecting a minimized or fully covered window brings it forward. If X11 cannot provide an image, the dock uses the last available preview or the app icon.
+- **Application search.** The magnifying glass and **Super+B** open search for installed applications, including unpinned apps. Search matches names regardless of accents. Use the arrow keys to select a result and **Enter** to launch it.
+- **Auto-hide and appearance.** The dock hides when a window overlaps it. Move the pointer to the center of the bottom edge or hold **Super** to reveal it. Settings cover always-on-top behavior, compact mode, animation, icon size, and light, dark, or system themes. Click the clock to open the calendar.
+- **Language.** English is the default. Choose **Čeština** or **Deutsch** under **Settings → Appearance → Language**. The change takes effect immediately and is saved for the next launch.
+
+## Keyboard controls
+
+| Shortcut | Action |
+| --- | --- |
+| **Super+Space** | Show or hide the dock. **Esc** hides a focused dock. |
+| **Hold Super** | Temporarily reveal the dock without taking focus. It hides again on release if a window overlaps it and the pointer is outside the dock. |
+| **Super+1** to **Super+9**, **Super+0** | Open the corresponding pinned app. For apps with several windows, keep holding **Super** and press the same number to cycle. Release **Super** to confirm. |
+| **Left / Right** | Move between app icons when the dock has focus or while holding **Super**. |
+| **Up / Down** | **Up** opens the selected app's window picker. In the picker, use either arrow to move between windows. **Down** from the last item closes the picker. |
+| **Enter** | Confirm a highlighted window or open the selected app. With the window picker open, releasing **Super** also confirms the highlighted window. Selecting an app with only one window still requires **Enter**. |
+| **Super+B** | Open application search. |
+
+**Settings → Keyboard Shortcuts** shows which shortcuts the dock registered. You can change the dock toggle and each pinned app's shortcut. If a default combination is taken, the dock tries **Ctrl+Alt+number**, **Ctrl+Alt+Space**, or **Ctrl+Alt+B** as applicable.
+
+For navigation while holding **Super**, free any conflicting **Super+arrow** shortcuts in Xfce's **Window Manager → Keyboard** settings. You can also focus the dock with **Super+Space** and use the arrow keys on their own. If Xfce assigns **Super** by itself to the application menu, remove that assignment to enable the dock's Super shortcuts and hold-to-reveal behavior.
+
+## Run from source or build the package
+
+```bash
+sudo apt install python3-gi python3-cairo python3-xcffib gir1.2-gtk-3.0 gir1.2-wnck-3.0 gir1.2-keybinder-3.0
+/usr/bin/python3 -m xulauncher
+```
+
+From the project directory, run `sh packaging/build-deb.sh` to build the `.deb` in `dist/`. Preferences are stored in `${XDG_CONFIG_HOME:-~/.config}/xulauncher/config.json`.

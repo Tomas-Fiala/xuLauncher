@@ -1,0 +1,1 @@
+"""xuLauncher application package."""

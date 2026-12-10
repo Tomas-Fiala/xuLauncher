@@ -1,0 +1,103 @@
+window.xu-window, window.xu-window scrolledwindow, window.xu-window viewport {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+
+.xu-dock {
+  background-color: #f3f5f7;
+  border: 1px solid #c7cfd8;
+  border-top-color: #ffffff;
+  border-radius: 22px 22px 0 0;
+  color: #233242;
+}
+
+.xu-dock.dark {
+  background-color: #171d26;
+  border-color: #303a47;
+  border-top-color: #495362;
+  color: #eef4fa;
+}
+
+.xu-dock.compact {
+  border-radius: 16px 16px 0 0;
+}
+
+.xu-dock.animated {
+  transition: border-radius 200ms ease-in-out;
+}
+
+.xu-dock button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  box-shadow: none;
+  color: inherit;
+  min-height: 0;
+  min-width: 0;
+  padding: 4px 5px;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+.xu-dock button:hover, .xu-dock button:focus {
+  background-color: rgba(68, 96, 123, 0.13);
+  border-color: rgba(68, 96, 123, 0.19);
+}
+
+.xu-dock.dark button:hover, .xu-dock.dark button:focus {
+  background-color: rgba(201, 222, 243, 0.12);
+  border-color: rgba(201, 222, 243, 0.18);
+}
+
+.xu-dock button:active, .xu-dock button.active-app {
+  background-color: rgba(34, 155, 125, 0.13);
+}
+
+.xu-dock button.keyboard-selected {
+  border-color: #227465;
+  box-shadow: inset 0 0 0 1px #227465;
+}
+
+.xu-dock.dark button.keyboard-selected {
+  border-color: #7ae0ba;
+  box-shadow: inset 0 0 0 1px #7ae0ba;
+}
+
+button.calendar-day { min-width: 24px; padding: 2px 3px; }
+
+.xu-dock button.drop-before { box-shadow: inset 3px 0 #27836e; }
+.xu-dock button.drop-after { box-shadow: inset -3px 0 #27836e; }
+.xu-dock.dark button.drop-before { box-shadow: inset 3px 0 #7ae0ba; }
+.xu-dock.dark button.drop-after { box-shadow: inset -3px 0 #7ae0ba; }
+
+.xu-dock .window-dot {
+  background-color: #27836e;
+  border-radius: 3px;
+  min-width: 4px;
+  min-height: 4px;
+}
+
+.xu-dock.dark .window-dot { background-color: #7ae0ba; }
+.xu-dock .empty-dot { min-height: 4px; }
+
+.xu-dock separator {
+  background-color: rgba(92, 116, 140, 0.29);
+  margin: 8px 3px;
+  min-width: 1px;
+}
+
+.xu-dock .clock {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.xu-dock .date {
+  color: #516376;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.xu-dock.dark .date { color: #a9bacb; }

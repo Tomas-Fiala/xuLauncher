@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=xuLauncher
+Comment=Application dock for X11 desktops
+Comment[cs]=Dock aplikací pro grafickou relaci X11
+Comment[de]=Anwendungsdock für X11-Umgebungen
+Exec=xulauncher
+Icon=preferences-desktop
+Terminal=false
+Categories=Utility;
