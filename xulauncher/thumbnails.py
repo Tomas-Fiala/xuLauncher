@@ -9,6 +9,16 @@ except ImportError:
     xcffib = None
 
 
+def fit_preview(pixbuf, width, height):
+    scale = min(1, width / pixbuf.get_width(), height / pixbuf.get_height())
+    if scale == 1:
+        return pixbuf
+    return pixbuf.scale_simple(
+        max(1, round(pixbuf.get_width() * scale)), max(1, round(pixbuf.get_height() * scale)),
+        GdkPixbuf.InterpType.BILINEAR,
+    )
+
+
 class Thumbnails:
     def __init__(self):
         self.cache = {}
@@ -30,16 +40,20 @@ class Thumbnails:
             self.connection = None
         self.cache.clear()
 
-    def get(self, window):
+    def get(self, window, width=224, height=126):
         xid = window.get_xid()
         if self.connection is not None and not window.is_minimized():
             try:
                 preview = self.capture(xid)
                 if preview is not None:
+                    self.cache.pop(xid, None)
                     self.cache[xid] = preview
+                    if len(self.cache) > 64:
+                        del self.cache[next(iter(self.cache))]
             except xcffib.XcffibException:
                 pass  # The window may have disappeared or become unmapped.
-        return self.cache.get(xid)
+        preview = self.cache.get(xid)
+        return fit_preview(preview, width, height) if preview is not None else None
 
     def discard(self, xid):
         self.cache.pop(xid, None)
@@ -86,6 +100,4 @@ class Thumbnails:
             rgb[index::3] = image[channel::4]
         pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(rgb)), GdkPixbuf.Colorspace.RGB,
                                                 False, 8, size.width, size.height, size.width * 3)
-        scale = min(224 / size.width, 126 / size.height, 1)
-        return pixbuf.scale_simple(max(1, round(size.width * scale)), max(1, round(size.height * scale)),
-                                   GdkPixbuf.InterpType.BILINEAR)
+        return fit_preview(pixbuf, 640, 380)

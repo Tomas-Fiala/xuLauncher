@@ -11,6 +11,7 @@ from .catalog import Catalog
 from .config import Config
 from .dialogs import ApplicationList, AppPicker, DockCalendar, Preferences, WindowPicker
 from .i18n import translate, format_clock_date, set_language
+from .overview import WindowOverview
 from .shortcuts import NAVIGATION_KEYS, SEARCH, Shortcuts
 from .thumbnails import Thumbnails
 
@@ -25,6 +26,7 @@ class Launcher(Gtk.Application):
         self.config = config if config is not None else Config()
         self.window = None
         self.dialog = None
+        self.overview = None
         self.menu = None
         self.flyout = None
         self.flyout_anchor = None
@@ -250,6 +252,10 @@ class Launcher(Gtk.Application):
                 and y + dy <= py < y + dy + self.search_button.get_allocated_height())
 
     def update_visibility(self):
+        if self.overview is not None:
+            if self.window.is_visible():
+                self.window.hide()
+            return GLib.SOURCE_CONTINUE
         monitor = self.monitor()
         auto_hidden = monitor is not None and self.overlaps_window(monitor)
         super_held = (not self.shortcuts.super_grabbed
@@ -590,6 +596,8 @@ class Launcher(Gtk.Application):
     def window_opened(self, _screen, window):
         self.track_window(window)
         self.queue_render()
+        if self.overview is not None and self.is_overview_window(window):
+            self.overview.refresh()
 
     def window_closed(self, _screen, window):
         for handler in self.window_signals.pop(window.get_xid(), ()):
@@ -599,6 +607,48 @@ class Launcher(Gtk.Application):
         if (picker := self.window_picker()) and not picker.remove_window(window):
             self.flyout.destroy()
         self.queue_render()
+        if self.overview is not None and any(item == window for item, _ in self.overview.cards):
+            self.overview.refresh()
+
+    def is_overview_window(self, window):
+        return (window.get_xid() != self.xid and window.get_pid() != os.getpid()
+                and not window.is_skip_tasklist()
+                and window.get_window_type() in (Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG,
+                                                 Wnck.WindowType.UTILITY))
+
+    def overview_windows(self):
+        return [window for window in reversed(self.screen.get_windows_stacked())
+                if self.is_overview_window(window)]
+
+    def toggle_overview(self, timestamp=0):
+        if self.overview is not None:
+            self.overview.destroy()
+            return
+        monitor = self.monitor()
+        if monitor is None:
+            return
+        if self.menu:
+            self.menu.popdown()
+        if self.flyout:
+            self.flyout.destroy()
+        self.select_tile(None)
+        self.suppress_super_peek = True
+        active = self.front_window()
+        thumbnails = self.window_thumbnails()
+        previews = {window.get_xid(): thumbnails.get(window, 640, 380)
+                    for window in self.overview_windows()}
+        self.overview = WindowOverview(self, monitor, active, previews)
+        self.overview.connect("destroy", self.overview_closed)
+        self.update_visibility()
+        self.overview.show_all()
+        if self.overview.selected is not None:
+            self.overview.select(self.overview.selected)
+        self.overview.present_with_time(timestamp or Gtk.get_current_event_time())
+
+    def overview_closed(self, *_):
+        self.overview = None
+        self.update_visibility()
+        self.queue_compact()
 
     def queue_render(self, *_):
         # Keep the menu anchor alive until the user finishes with it.
@@ -812,6 +862,8 @@ class Launcher(Gtk.Application):
     def clock_menu(self, anchor, event=None):
         menu = Gtk.Menu()
         self.add_menu_item(menu, translate("Pin Application…"), self.pick_app)
+        self.add_menu_item(menu, translate("Window Overview"),
+                           lambda: self.toggle_overview(Gtk.get_current_event_time()))
         self.add_menu_item(menu, translate("Settings…"), self.preferences)
         return self.popup_menu_at(menu, anchor, event)
 
@@ -987,9 +1039,7 @@ class Launcher(Gtk.Application):
         picker = self.window_picker()
         thumbnails = None
         if self.config["window_preview"] == "thumbnails":
-            if self.thumbnails is None:
-                self.thumbnails = Thumbnails()
-            thumbnails = self.thumbnails
+            thumbnails = self.window_thumbnails()
         max_height = min(390, max(100, monitor.get_geometry().height - 110))
         previous_window = picker.previous_window if picker and picker.modifiers else self.front_window()
         picker = WindowPicker(item.windows, item.name, self.choose_window, thumbnails, max_height, modifiers, keyboard)
@@ -1026,7 +1076,7 @@ class Launcher(Gtk.Application):
 
     def choose_window(self, window, timestamp):
         if self.is_window_visible(window):
-            window.minimize()
+            self.minimize_window(window)
         else:
             self.activate_window(window, timestamp)
         self.flyout.destroy()
@@ -1095,11 +1145,26 @@ class Launcher(Gtk.Application):
             if item.windows:
                 active = self.front_window()
                 if active in item.windows and not active.is_minimized():
-                    active.minimize()
+                    self.minimize_window(active)
                     return
                 self.activate_window(item.windows[0], timestamp)
             elif item.desktop_id:
                 self.launch(item.desktop_id, timestamp)
+
+    def window_thumbnails(self):
+        if self.thumbnails is None:
+            self.thumbnails = Thumbnails()
+        return self.thumbnails
+
+    def minimize_active(self):
+        active = self.screen.get_active_window()
+        if active is not None and active.get_xid() != self.xid and active.get_pid() != os.getpid():
+            self.minimize_window(active)
+
+    def minimize_window(self, window):
+        if not window.is_minimized() and window.get_actions() & Wnck.WindowActions.MINIMIZE:
+            self.window_thumbnails().get(window)
+            window.minimize()
 
     def activate_window(self, window, timestamp):
         if self.handle.get_window(window.get_xid()) is None:

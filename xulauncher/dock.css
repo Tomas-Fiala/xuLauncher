@@ -101,3 +101,60 @@ button.calendar-day { min-width: 24px; padding: 2px 3px; }
 }
 
 .xu-dock.dark .date { color: #a9bacb; }
+
+window.xu-overview {
+  background-color: #111827;
+  color: #edf4ff;
+}
+
+.xu-overview .overview-title {
+  color: #edf4ff;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.xu-overview .overview-hint {
+  color: #a9bad1;
+}
+
+.xu-overview button {
+  background-image: none;
+  background-color: #1d293b;
+  color: #edf4ff;
+  border: 2px solid #35445c;
+  border-radius: 12px;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 7px;
+}
+
+.xu-overview button.overview-card {
+  padding: 9px;
+}
+
+.xu-overview button:hover {
+  background-color: #25344a;
+  border-color: #566f8f;
+}
+
+.xu-overview button:focus {
+  background-color: #283b55;
+  border-color: #87c6ff;
+  outline: none;
+}
+
+.xu-overview .overview-preview {
+  background-color: #0c1524;
+  border-radius: 6px;
+}
+
+.xu-overview scrollbar,
+.xu-overview scrollbar trough {
+  background-color: #111827;
+  border: none;
+}
+
+.xu-overview scrollbar slider {
+  background-color: #526882;
+  border-color: #111827;
+}

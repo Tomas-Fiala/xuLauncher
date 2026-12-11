@@ -89,5 +89,15 @@
   "September": "September",
   "October": "Oktober",
   "November": "November",
-  "December": "Dezember"
+  "December": "Dezember",
+  "Window Overview": "Fensterübersicht",
+  "Window Overview · {shortcut}": "Fensterübersicht · {shortcut}",
+  "Minimize Active Window · {shortcut}": "Aktives Fenster minimieren · {shortcut}",
+  "Close overview (Esc)": "Übersicht schließen (Esc)",
+  "Close overview": "Übersicht schließen",
+  "Arrows  Select     ·     Enter  Show     ·     Esc  Close": "Pfeiltasten  Auswählen     ·     Eingabe  Anzeigen     ·     Esc  Schließen",
+  "No windows are open.": "Es sind keine Fenster geöffnet.",
+  "Window": "Fenster",
+  "Workspace {number}": "Arbeitsfläche {number}",
+  "Minimized": "Minimiert"
 }

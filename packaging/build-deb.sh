@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 022
 
 packaging_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 project_dir=$(dirname -- "$packaging_dir")
@@ -15,6 +16,7 @@ install -Dm 0755 "$packaging_dir/xulauncher" "$package_root/usr/bin/xulauncher"
 install -Dm 0644 "$packaging_dir/cz.xulauncher.Dock.desktop" \
     "$package_root/usr/share/applications/cz.xulauncher.Dock.desktop"
 install -Dm 0644 "$project_dir/README.md" "$package_root/usr/share/doc/xulauncher/README.md"
+gzip -n -9 < "$packaging_dir/changelog" > "$package_root/usr/share/doc/xulauncher/changelog.gz"
 install -m 0644 "$project_dir/README.cs.md" "$package_root/usr/share/doc/xulauncher/README.cs.md"
 install -m 0644 "$project_dir"/xulauncher/*.py "$project_dir/xulauncher/dock.css" \
     "$package_root/usr/share/xulauncher/xulauncher/"

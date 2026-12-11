@@ -8,7 +8,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 
 from .config import DEFAULT_SHORTCUT
 from .i18n import LANGUAGES, translate, format_clock_date, format_month, weekday_abbreviations
-from .shortcuts import DOCK, SEARCH
+from .shortcuts import DOCK, MINIMIZE, OVERVIEW, SEARCH
 
 
 class DockDialog(Gtk.Dialog):
@@ -442,6 +442,10 @@ class Preferences(DockDialog):
         page.add(Gtk.Label(label=translate("Search Applications · {shortcut}").format(
                            shortcut=self.launcher.shortcuts.description(SEARCH)),
                            xalign=0, wrap=True))
+        for message, target in (("Window Overview · {shortcut}", OVERVIEW),
+                                ("Minimize Active Window · {shortcut}", MINIMIZE)):
+            page.add(Gtk.Label(label=translate(message).format(
+                shortcut=self.launcher.shortcuts.description(target)), xalign=0, wrap=True))
 
         page.add(Gtk.Separator())
         page.add(Gtk.Label(label=translate("Pinned Application"), xalign=0))

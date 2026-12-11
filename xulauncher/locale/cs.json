@@ -89,5 +89,15 @@
   "September": "září",
   "October": "říjen",
   "November": "listopad",
-  "December": "prosinec"
+  "December": "prosinec",
+  "Window Overview": "Přehled oken",
+  "Window Overview · {shortcut}": "Přehled oken · {shortcut}",
+  "Minimize Active Window · {shortcut}": "Minimalizovat aktivní okno · {shortcut}",
+  "Close overview (Esc)": "Zavřít přehled (Esc)",
+  "Close overview": "Zavřít přehled",
+  "Arrows  Select     ·     Enter  Show     ·     Esc  Close": "Šipky  Vybrat     ·     Enter  Zobrazit     ·     Esc  Zavřít",
+  "No windows are open.": "Nejsou otevřená žádná okna.",
+  "Window": "Okno",
+  "Workspace {number}": "Plocha {number}",
+  "Minimized": "Minimalizované"
 }

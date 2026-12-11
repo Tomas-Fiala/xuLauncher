@@ -6,10 +6,10 @@ xuLauncher is a GTK dock for Xubuntu and other X11 desktops. It sits at the cent
 
 ## Install on Xubuntu
 
-Download the `.deb` from [the v0.2.0 release](https://github.com/Tomas-Fiala/xuLauncher/releases/tag/v0.2.0), then run this command in the download directory.
+Download the `.deb` from [the v0.3.0 release](https://github.com/Tomas-Fiala/xuLauncher/releases/tag/v0.3.0), then run this command in the download directory.
 
 ```bash
-sudo apt install ./xulauncher_0.2.0_all.deb
+sudo apt install ./xulauncher_0.3.0_all.deb
 ```
 
 In an X11 session, open **xuLauncher** from the application menu or run `xulauncher`. The dock requires GTK 3 and libwnck 43 or newer.
@@ -33,8 +33,10 @@ In an X11 session, open **xuLauncher** from the application menu or run `xulaunc
 | **Up / Down** | **Up** opens the selected app's window picker. In the picker, use either arrow to move between windows. **Down** from the last item closes the picker. |
 | **Enter** | Confirm a highlighted window or open the selected app. With the window picker open, releasing **Super** also confirms the highlighted window. Selecting an app with only one window still requires **Enter**. |
 | **Super+B** | Open application search. |
+| **Super+V** | Show a fullscreen overview of open and minimized windows across workspaces. Select with the arrow keys and **Enter**, or click a window. **Esc** dismisses the overview. |
+| **Super+M** | Minimize the active window. |
 
-**Settings → Keyboard Shortcuts** shows which shortcuts the dock registered. You can change the dock toggle and each pinned app's shortcut. If a default combination is taken, the dock tries **Ctrl+Alt+number**, **Ctrl+Alt+Space**, or **Ctrl+Alt+B** as applicable.
+**Settings → Keyboard Shortcuts** shows which shortcuts the dock registered. You can change the dock toggle and each pinned app's shortcut. If a default combination is taken, the dock tries **Ctrl+Alt+number**, **Ctrl+Alt+Space**, **Ctrl+Alt+B**, **Ctrl+Alt+V**, or **Ctrl+Alt+M** as applicable.
 
 For navigation while holding **Super**, free any conflicting **Super+arrow** shortcuts in Xfce's **Window Manager → Keyboard** settings. You can also focus the dock with **Super+Space** and use the arrow keys on their own. If Xfce assigns **Super** by itself to the application menu, remove that assignment to enable the dock's Super shortcuts and hold-to-reveal behavior.
 

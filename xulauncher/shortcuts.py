@@ -13,6 +13,8 @@ SLOT_KEYS = tuple(f"<Super>{number}" for number in "1234567890")
 TOGGLE_FALLBACK = "<Primary><Alt>space"
 DOCK = None
 SEARCH = "search"
+OVERVIEW = "overview"
+MINIMIZE = "minimize"
 NAVIGATION_KEYS = (Gdk.KEY_Left, Gdk.KEY_Right, Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_Return, Gdk.KEY_KP_Enter)
 
 
@@ -118,6 +120,10 @@ class Shortcuts:
                 self.launcher.toggle(timestamp)
             elif desktop_id == SEARCH:
                 self.launcher.open_search(timestamp)
+            elif desktop_id == OVERVIEW:
+                self.launcher.toggle_overview(timestamp)
+            elif desktop_id == MINIMIZE:
+                self.launcher.minimize_active()
             elif desktop_id in NAVIGATION_KEYS:
                 self.launcher.navigate_dock(desktop_id, timestamp, super_held=True)
             else:
@@ -144,7 +150,9 @@ class Shortcuts:
         self.effective = {}
         self.requested = {}
         search = (SEARCH, "<Super>b", "<Primary><Alt>b")
-        for target, preferred, fallback in [*assignments, search, *defaults]:
+        overview = (OVERVIEW, "<Super>v", "<Primary><Alt>v")
+        minimize = (MINIMIZE, "<Super>m", "<Primary><Alt>m")
+        for target, preferred, fallback in [*assignments, search, overview, minimize, *defaults]:
             self.requested[target] = preferred
             for shortcut in (preferred, normalize(fallback) if fallback else ""):
                 if shortcut not in routes and self.bind(shortcut):

@@ -1,0 +1,7 @@
+xulauncher (0.3.0) unstable; urgency=medium
+
+  * Add a full-screen window overview on Super+V and active-window
+    minimization on Super+M.
+  * Use Ctrl+Alt+V and Ctrl+Alt+M when the Super shortcuts are unavailable.
+
+ -- Tomas Fiala <198490977+Tomas-Fiala@users.noreply.github.com>  Fri, 11 Dec 2026 09:00:00 +0100
