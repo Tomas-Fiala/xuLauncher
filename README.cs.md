@@ -6,10 +6,10 @@ Nativní spodní dock pro Xubuntu a další prostředí s kompatibilním správc
 
 ## Instalace balíčku na Xubuntu
 
-Stáhněte [balíček `.deb` z vydání v0.3.0](https://github.com/Tomas-Fiala/xuLauncher/releases/tag/v0.3.0). V adresáři se staženým balíčkem spusťte:
+Stáhněte [balíček `.deb` ze stránky vydání](https://github.com/Tomas-Fiala/xuLauncher/releases). V adresáři se staženým balíčkem spusťte příkaz s odpovídající verzí:
 
 ```bash
-sudo apt install ./xulauncher_0.3.0_all.deb
+sudo apt install ./xulauncher_0.3.1_all.deb
 ```
 
 V grafické relaci X11 potom otevřete **xuLauncher** z nabídky aplikací nebo spusťte `xulauncher` v terminálu.
@@ -38,7 +38,7 @@ Výchozím jazykem je angličtina. V nabídce **Settings → Appearance → Lang
 - **Lupa** otevře vyhledávání po najetí nebo kliknutí. **Super+B** nebo náhradní **Ctrl+Alt+B** nejdřív zobrazí skrytý dock a pak otevře stejnou nabídku u lupy. Pište název aplikace, šipkami můžete vybrat z našeptaných výsledků a **Enter** aplikaci spustí. Hledání funguje i bez diakritiky a zahrnuje nepřipnuté aplikace.
 - **Super+V** nebo náhradní **Ctrl+Alt+V** otevře celoplošný přehled otevřených i minimalizovaných oken ze všech pracovních ploch. Okno vyberete kliknutím nebo šipkami a klávesou **Enter**. Přehled zavřete klávesou **Esc**.
 - **Super+M** nebo náhradní **Ctrl+Alt+M** minimalizuje aktivní okno.
-- Při překryvu s viditelným oknem na aktuální ploše se dock skryje. Dočasně ho zobrazíte najetím doprostřed spodní hrany.
+- Při překryvu s viditelným oknem na aktuální ploše se dock skryje. Dočasně ho zobrazíte krátkým podržením myši uprostřed spodní hrany. Při aktivní aplikaci přes celou obrazovku (včetně bezrámečkového režimu) se zobrazení myší automaticky pozastaví. Pro hry v okně lze v nastavení vzhledu vypnout volbu **Zobrazovat na spodní hraně**.
 - **Super+mezerník** skryje nebo zobrazí dock i přes jiné okno. Při překryvu se dock po ztrátě fokusu znovu skryje, když je ukazatel mimo něj. Zkratku lze změnit v nastavení. Zobrazený dock s fokusem lze skrýt také klávesou **Esc**. Opětovné spuštění příkazu aktivuje existující instanci.
 - **Podržení Super** dočasně ukáže skrytý dock a ponechá fokus stávajícímu oknu. Při překryvu se dock po puštění **Super** skryje, pokud ukazatel není nad dockem a není otevřený výběr oken nebo jiná nabídka. Funguje, když Xfce nemá samostatnou klávesu **Super** přiřazenou k nabídce.
 - **← / →** procházejí ikony aplikací, když má dock fokus nebo držíte **Super**. **↑** otevře seznam oken nebo miniatury. V nabídce **↑ / ↓** mění vybrané okno a **↓** pod poslední položkou nabídku zavře. **Enter** potvrdí vybrané okno nebo otevře aplikaci s nejvýše jedním oknem. Puštění **Super** potvrdí pouze výběr v otevřené nabídce oken. Pokud **Super+šipky** používá Xfce k dláždění oken, uvolněte je ve **Správci oken → Klávesnice**, nebo aktivujte dock přes **Super+mezerník**, pusťte **Super** a použijte samotné šipky.

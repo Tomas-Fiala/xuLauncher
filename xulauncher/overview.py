@@ -12,6 +12,7 @@ class WindowOverview(Gtk.ApplicationWindow):
     def __init__(self, launcher, monitor, active, previews):
         super().__init__(application=launcher, title=translate("Window Overview"), decorated=False,
                          skip_taskbar_hint=True, skip_pager_hint=True, modal=True)
+        self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
         self.launcher = launcher
         self.previews = previews
         self.active_xid = active.get_xid() if active else None

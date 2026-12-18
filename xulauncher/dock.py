@@ -52,6 +52,8 @@ class Launcher(Gtk.Application):
         self.super_peeking = False
         self.suppress_super_peek = False
         self.edge_inside = False
+        self.edge_since = None
+        self.edge_revealed = False
         self.last_active_xid = 0
         self.keep_above = None
         self.clock_labels = None
@@ -67,6 +69,8 @@ class Launcher(Gtk.Application):
         self.catalog_monitor = Gio.AppInfoMonitor.get()
         self.catalog_monitor.connect("changed", self.catalog_changed)
         self.window = Gtk.ApplicationWindow(application=self, title="xuLauncher")
+        # A focusable palette must not be managed as an ordinary tiling window.
+        self.window.set_type_hint(Gdk.WindowTypeHint.UTILITY)
         self.window.set_decorated(False)
         self.window.set_resizable(False)
         self.window.set_skip_taskbar_hint(True)
@@ -160,6 +164,7 @@ class Launcher(Gtk.Application):
 
     def reveal(self, timestamp=0, *, over_windows=False):
         self.manually_hidden = False
+        self.edge_revealed = False
         if over_windows:
             self.reveal_until = GLib.get_monotonic_time() + 450_000
         self.update_visibility()
@@ -178,6 +183,8 @@ class Launcher(Gtk.Application):
             self.manually_hidden = True
         self.reveal_until = 0
         self.edge_inside = True
+        self.edge_since = None
+        self.edge_revealed = False
         self.window.hide()
 
     def front_window(self):
@@ -194,6 +201,33 @@ class Launcher(Gtk.Application):
         area = monitor.get_geometry()
         return (area.x + max(0, (area.width - width) // 2),
                 area.y + max(0, area.height - height))
+
+    def fullscreen_active(self):
+        window = self.front_window()
+        workspace = self.screen.get_active_workspace()
+        if window is None or workspace is None or not window.is_visible_on_workspace(workspace):
+            return False
+        if window.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK):
+            return False
+        if window.is_fullscreen():
+            return True
+        if window.is_maximized():
+            return False
+        # Borderless fullscreen games may not advertise the fullscreen state.
+        x, y, width, height = window.get_client_window_geometry()
+        for index in range(self.display.get_n_monitors()):
+            monitor = self.display.get_monitor(index)
+            area = monitor.get_geometry()
+            scale = monitor.get_scale_factor()
+            if (x <= area.x * scale and y <= area.y * scale
+                    and x + width >= (area.x + area.width) * scale
+                    and y + height >= (area.y + area.height) * scale):
+                return True
+        return False
+
+    def hover_available(self):
+        return (self.super_peeking or self.window.has_toplevel_focus()
+                or not self.fullscreen_active())
 
     def overlaps_window(self, monitor):
         workspace = self.screen.get_active_workspace()
@@ -258,10 +292,13 @@ class Launcher(Gtk.Application):
             return GLib.SOURCE_CONTINUE
         monitor = self.monitor()
         auto_hidden = monitor is not None and self.overlaps_window(monitor)
+        edge_blocked = self.fullscreen_active() or not self.config["reveal_on_edge"]
         super_held = (not self.shortcuts.super_grabbed
                       and bool(self.shortcuts.modifier_state() & Gdk.ModifierType.SUPER_MASK))
         if not super_held:
             self.suppress_super_peek = False
+        elif self.edge_revealed:
+            self.edge_revealed = False
         above = auto_hidden or self.config["always_on_top"]
         if self.keep_above != above:
             self.keep_above = above
@@ -270,6 +307,17 @@ class Launcher(Gtk.Application):
         px, py = self.pointer_at() if auto_hidden or self.hover_blocked else (None, None)
         if self.hover_blocked and not self.pointer_in_search(px, py):
             self.hover_blocked = False
+        if edge_blocked and self.edge_revealed:
+            self.edge_revealed = False
+            self.reveal_until = 0
+            if self.hover_id:
+                GLib.source_remove(self.hover_id)
+                self.hover_id = 0
+            if self.flyout:
+                self.flyout.destroy()
+            if self.menu:
+                self.menu.popdown()
+            self.window.hide()
         if auto_hidden:
             area = monitor.get_geometry()
             edge = (
@@ -278,9 +326,17 @@ class Launcher(Gtk.Application):
                 and abs(px - (area.x + area.width // 2)) <= min(80, area.width // 8)
             )
             now = GLib.get_monotonic_time()
-            if edge and not self.edge_inside and not self.reveal_until:
-                self.reveal_until = now + 450_000
-                self.set_compact(False)
+            if edge and not self.edge_inside and not self.reveal_until and not edge_blocked:
+                if self.edge_since is None:
+                    self.edge_since = now
+                elif now - self.edge_since >= 250_000:
+                    self.reveal_until = now + 450_000
+                    self.edge_revealed = True
+                    self.edge_inside = True
+                    self.set_compact(False)
+            else:
+                self.edge_since = None
+                self.edge_inside = edge
             if self.super_peeking and not super_held and self.pointer_in_dock(px, py):
                 self.reveal_until = now + 300_000
             dock_focused = not self.super_peeking and self.window.has_toplevel_focus()
@@ -292,11 +348,13 @@ class Launcher(Gtk.Application):
                     self.reveal_until = now + 300_000
                 elif self.reveal_until <= now:
                     self.reveal_until = 0
-            self.edge_inside = edge
+                    self.edge_revealed = False
             visible = bool(self.reveal_until)
         else:
             self.reveal_until = 0
             self.edge_inside = False
+            self.edge_since = None
+            self.edge_revealed = False
         self.auto_hidden = auto_hidden
         super_peeking = bool(monitor and super_held and not self.suppress_super_peek and not visible)
         if super_peeking != self.super_peeking:
@@ -748,6 +806,7 @@ class Launcher(Gtk.Application):
 
     def search_hover_enter(self, button, event):
         if (event.detail != Gdk.NotifyType.INFERIOR and not self.hover_id and not self.hover_blocked
+                and self.hover_available()
                 and not (self.flyout or self.menu or self.dialog or self.dragged_pin)):
             self.hover_id = GLib.timeout_add(260, self.search_hover_ready, button, event.time)
         return False
@@ -761,7 +820,7 @@ class Launcher(Gtk.Application):
 
     def search_hover_ready(self, button, timestamp):
         self.hover_id = 0
-        if button.get_mapped() and not (self.menu or self.dialog or self.dragged_pin):
+        if button.get_mapped() and self.hover_available() and not (self.menu or self.dialog or self.dragged_pin):
             self.search_flyout(button, timestamp)
         else:
             self.queue_render()
@@ -790,6 +849,7 @@ class Launcher(Gtk.Application):
 
     def reveal_for_flyout(self):
         self.manually_hidden = False
+        self.edge_revealed = False
         self.reveal_until = GLib.get_monotonic_time() + 450_000
         self.set_compact(False)
         self.update_visibility()
@@ -1012,6 +1072,7 @@ class Launcher(Gtk.Application):
     def item_hover_enter(self, button, event, key):
         picker = self.window_picker()
         if (event.detail != Gdk.NotifyType.INFERIOR and not self.hover_id and self.navigation_key is None
+                and self.hover_available()
                 and not (self.menu or self.dialog or self.dragged_pin)
                 and (not self.flyout or (picker and not picker.modifiers and self.flyout_anchor != button))):
             self.hover_id = GLib.timeout_add(260, self.item_hover_ready, button, key, event.time)
@@ -1020,7 +1081,8 @@ class Launcher(Gtk.Application):
     def item_hover_ready(self, button, key, timestamp):
         self.hover_id = 0
         picker = self.window_picker()
-        if (button.get_mapped() and self.navigation_key is None and not (self.menu or self.dialog or self.dragged_pin)
+        if (button.get_mapped() and self.hover_available() and self.navigation_key is None
+                and not (self.menu or self.dialog or self.dragged_pin)
                 and (not self.flyout or (picker and not picker.modifiers))):
             self.open_item(key, timestamp, hover=True)
         self.queue_render()
@@ -1281,6 +1343,7 @@ class Launcher(Gtk.Application):
         self.queue_compact()
 
     def open_dialog(self, dialog_type, timestamp=0):
+        self.edge_revealed = False
         if self.dialog is None:
             self.dialog = dialog_type(self)
             self.dialog.connect("destroy", self.dialog_closed)

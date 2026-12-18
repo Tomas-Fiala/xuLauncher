@@ -1,3 +1,12 @@
+xulauncher (0.3.1) unstable; urgency=medium
+
+  * Suspend mouse-edge reveal during fullscreen games and add a short
+    dwell time and an option to disable mouse-edge reveal.
+  * Identify the dock and window overview as utility windows so window
+    tilers such as xuGrid skip them.
+
+ -- Tomas Fiala <198490977+Tomas-Fiala@users.noreply.github.com>  Fri, 18 Dec 2026 23:12:14 +0100
+
 xulauncher (0.3.0) unstable; urgency=medium
 
   * Add a full-screen window overview on Super+V and active-window

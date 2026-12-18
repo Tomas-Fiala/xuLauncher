@@ -6,10 +6,10 @@ xuLauncher is a GTK dock for Xubuntu and other X11 desktops. It sits at the cent
 
 ## Install on Xubuntu
 
-Download the `.deb` from [the v0.3.0 release](https://github.com/Tomas-Fiala/xuLauncher/releases/tag/v0.3.0), then run this command in the download directory.
+Download the `.deb` from the [releases page](https://github.com/Tomas-Fiala/xuLauncher/releases), then run this command in the download directory with the matching version.
 
 ```bash
-sudo apt install ./xulauncher_0.3.0_all.deb
+sudo apt install ./xulauncher_0.3.1_all.deb
 ```
 
 In an X11 session, open **xuLauncher** from the application menu or run `xulauncher`. The dock requires GTK 3 and libwnck 43 or newer.
@@ -19,7 +19,7 @@ In an X11 session, open **xuLauncher** from the application menu or run `xulaunc
 - **Pinned and running apps.** Right-click the clock or dock menu button to pin an app or open settings. Drag pinned icons to reorder them. The first ten pins get number shortcuts. Running apps also appear in the dock.
 - **Window selection.** Hover over or click an app icon with several open windows to choose a window from a list or thumbnail previews. Selecting a visible window minimizes it. Selecting a minimized or fully covered window brings it forward. If X11 cannot provide an image, the dock uses the last available preview or the app icon.
 - **Application search.** The magnifying glass and **Super+B** open search for installed applications, including unpinned apps. Search matches names regardless of accents. Use the arrow keys to select a result and **Enter** to launch it.
-- **Auto-hide and appearance.** The dock hides when a window overlaps it. Move the pointer to the center of the bottom edge or hold **Super** to reveal it. Settings cover always-on-top behavior, compact mode, animation, icon size, and light, dark, or system themes. Click the clock to open the calendar.
+- **Auto-hide and appearance.** The dock hides when a window overlaps it. Briefly hold the pointer at the center of the bottom edge or hold **Super** to reveal it. Mouse-edge reveal is automatically suspended while a fullscreen application (including borderless fullscreen) has focus. You can also disable **Reveal at Bottom Edge** in **Settings → Appearance**, for example when playing a windowed game. Settings cover always-on-top behavior, compact mode, animation, icon size, and light, dark, or system themes. Click the clock to open the calendar.
 - **Language.** English is the default. Choose **Čeština** or **Deutsch** under **Settings → Appearance → Language**. The change takes effect immediately and is saved for the next launch.
 
 ## Keyboard controls

@@ -337,6 +337,7 @@ class Preferences(DockDialog):
         self.compact_switch = self.make_switch(translate("Shrink When Inactive"), "compact_on_blur")
         self.compact_switch.set_sensitive(top.get_active())
         self.make_switch(translate("Animate Dock Expansion"), "animate_dock")
+        self.make_switch(translate("Reveal at Bottom Edge"), "reveal_on_edge")
         self.make_switch(translate("Clock and Date"), "show_clock")
 
         size = Gtk.SpinButton.new_with_range(28, 56, 1)

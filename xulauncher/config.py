@@ -22,6 +22,7 @@ class Config:
             "always_on_top": True,
             "compact_on_blur": True,
             "animate_dock": True,
+            "reveal_on_edge": True,
             "show_clock": True,
             "icon_size": 40,
             "window_preview": "list",
