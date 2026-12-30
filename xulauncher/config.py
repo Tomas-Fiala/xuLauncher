@@ -19,6 +19,8 @@ class Config:
         defaults = {
             "language": DEFAULT_LANGUAGE,
             "theme": "system",
+            "background": "classic",
+            "fixed_compact": True,
             "always_on_top": True,
             "compact_on_blur": True,
             "animate_dock": True,
@@ -49,6 +51,8 @@ class Config:
         )) if isinstance(pins, list) else None
         if self.values["language"] not in LANGUAGES:
             self.values["language"] = DEFAULT_LANGUAGE
+        if self.values["background"] not in ("classic", "glass", "wide"):
+            self.values["background"] = defaults["background"]
         if self.values["theme"] not in ("system", "light", "dark"):
             self.values["theme"] = defaults["theme"]
         if self.values["window_preview"] not in ("list", "thumbnails"):

@@ -1,4 +1,8 @@
 {
+  "Dock Background": "Dock-Hintergrund",
+  "Classic": "Klassisch",
+  "Glass · Dock Width": "Glas · Dockbreite",
+  "Glass · Full Width": "Glas · volle Breite",
   "Could not load settings: %s": "Die Einstellungen konnten nicht geladen werden: %s",
   "xuLauncher requires an X11 session, such as Xfce on Xubuntu.": "xuLauncher benötigt eine X11-Sitzung, etwa Xfce unter Xubuntu.",
   "Missing xuLauncher dependency: {error}. See README.md.": "Eine Abhängigkeit von xuLauncher fehlt: {error}. Siehe README.md.",
@@ -15,6 +19,7 @@
   "Light": "Hell",
   "Dark": "Dunkel",
   "Theme": "Farbschema",
+  "Always Show Compact Dock": "Kompaktes Dock immer anzeigen",
   "Always on Top": "Immer im Vordergrund",
   "Shrink When Inactive": "Bei Inaktivität verkleinern",
   "Animate Dock Expansion": "Ausklappen des Docks animieren",

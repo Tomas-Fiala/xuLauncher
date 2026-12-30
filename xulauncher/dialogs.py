@@ -333,11 +333,21 @@ class Preferences(DockDialog):
         theme.connect("changed", self.change_theme)
         self.add_row(translate("Theme"), theme)
 
-        top = self.make_switch(translate("Always on Top"), "always_on_top")
+        background = Gtk.ComboBoxText()
+        for value, label in (("classic", translate("Classic")), ("glass", translate("Glass · Dock Width")),
+                             ("wide", translate("Glass · Full Width"))):
+            background.append(value, label)
+        background.set_active_id(launcher.config["background"])
+        background.connect("changed", self.change_theme, "background")
+        self.add_row(translate("Dock Background"), background)
+
+        fixed = self.make_switch(translate("Always Show Compact Dock"), "fixed_compact")
+        self.top = self.make_switch(translate("Always on Top"), "always_on_top")
         self.compact_switch = self.make_switch(translate("Shrink When Inactive"), "compact_on_blur")
-        self.compact_switch.set_sensitive(top.get_active())
-        self.make_switch(translate("Animate Dock Expansion"), "animate_dock")
-        self.make_switch(translate("Reveal at Bottom Edge"), "reveal_on_edge")
+        animation = self.make_switch(translate("Animate Dock Expansion"), "animate_dock")
+        edge = self.make_switch(translate("Reveal at Bottom Edge"), "reveal_on_edge")
+        self.auto_controls = (self.top, animation, edge)
+        self.update_controls(fixed.get_active())
         self.make_switch(translate("Clock and Date"), "show_clock")
 
         size = Gtk.SpinButton.new_with_range(28, 56, 1)
@@ -382,8 +392,13 @@ class Preferences(DockDialog):
             control.handler_block_by_func(self.change_switch)
             control.set_active(self.launcher.config[key])
             control.handler_unblock_by_func(self.change_switch)
-        elif key == "always_on_top":
-            self.compact_switch.set_sensitive(state)
+        elif key in ("always_on_top", "fixed_compact"):
+            self.update_controls(self.launcher.config["fixed_compact"])
+
+    def update_controls(self, fixed):
+        for control in self.auto_controls:
+            control.set_sensitive(not fixed)
+        self.compact_switch.set_sensitive(not fixed and self.top.get_active())
 
     def change_language(self, control):
         language = control.get_active_id()
@@ -408,10 +423,10 @@ class Preferences(DockDialog):
             preferences.language.grab_focus()
         return GLib.SOURCE_REMOVE
 
-    def change_theme(self, control):
-        if not self.launcher.apply_preference("theme", control.get_active_id()):
+    def change_theme(self, control, key="theme"):
+        if not self.launcher.apply_preference(key, control.get_active_id()):
             control.handler_block_by_func(self.change_theme)
-            control.set_active_id(self.launcher.config["theme"])
+            control.set_active_id(self.launcher.config[key])
             control.handler_unblock_by_func(self.change_theme)
 
     def change_size(self, control):

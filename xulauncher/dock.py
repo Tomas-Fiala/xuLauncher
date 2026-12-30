@@ -10,10 +10,12 @@ from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk, Pango, Wnck
 from .catalog import Catalog
 from .config import Config
 from .dialogs import ApplicationList, AppPicker, DockCalendar, Preferences, WindowPicker
+from .glass import Glass
 from .i18n import translate, format_clock_date, set_language
 from .overview import WindowOverview
 from .shortcuts import NAVIGATION_KEYS, SEARCH, Shortcuts
 from .thumbnails import Thumbnails
+from .workarea import WorkArea
 
 
 PIN_TARGETS = [Gtk.TargetEntry.new("application/x-xulauncher-pin", Gtk.TargetFlags.SAME_APP, 0)]
@@ -24,6 +26,98 @@ class Launcher(Gtk.Application):
     def __init__(self, config=None):
         super().__init__(application_id="cz.xulauncher.Dock")
         self.config = config if config is not None else Config()
+        self.docks = {}
+        self.layout_id = 0
+
+    def do_activate(self):
+        if hasattr(self, "shortcuts"):
+            if self.docks:
+                self.target().reveal()
+            return
+        self.display = Gdk.Display.get_default()
+        self.catalog = Catalog()
+        self.config.set_default_pins(self.catalog.defaults())
+        set_language(self.config["language"])
+        self.catalog_monitor = Gio.AppInfoMonitor.get()
+        self.catalog_monitor.connect("changed", self.catalog_changed)
+        self.handle = Wnck.Handle.new(Wnck.ClientType.PAGER)
+        self.screen = self.handle.get_default_screen()
+        self.screen.force_update()
+        self.shortcuts = Shortcuts(self)
+        self.provider = Gtk.CssProvider()
+        self.provider.load_from_path(str(Path(__file__).with_name("dock.css")))
+        screen = self.display.get_default_screen()
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, self.provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        for signal in ("monitors-changed", "size-changed"):
+            screen.connect(signal, self.layout_changed)
+        self.hold()
+        self.sync_monitors()
+
+    def layout_changed(self, *_):
+        if not self.layout_id:
+            self.layout_id = GLib.idle_add(self.sync_monitors)
+
+    def sync_monitors(self):
+        self.layout_id = 0
+        # Mirrored outputs share one rectangle and one dock.
+        outputs = {}
+        for index in range(self.display.get_n_monitors()):
+            monitor = self.display.get_monitor(index)
+            rect = monitor.get_geometry()
+            outputs.setdefault((rect.x, rect.y, rect.width, rect.height), monitor)
+        for monitor in outputs.values():
+            if monitor not in self.docks:
+                self.docks[monitor] = Dock(self, monitor)
+            else:
+                self.docks[monitor].monitor_changed()
+        for monitor in list(self.docks):
+            if monitor not in outputs.values():
+                self.docks.pop(monitor).close()
+        return GLib.SOURCE_REMOVE
+
+    def target(self):
+        for dock in self.docks.values():
+            if dock.overview or dock.dialog or dock.window.has_toplevel_focus() or dock.window_picker():
+                return dock
+        pointer = self.display.get_default_seat().get_pointer()
+        _, x, y = pointer.get_position()
+        return self.docks.get(self.display.get_monitor_at_point(x, y)) or next(iter(self.docks.values()))
+
+    def save(self, key, value):
+        return self.target().save(key, value)
+
+    def catalog_changed(self, *_):
+        self.catalog.refresh()
+        self.queue_render()
+
+    def queue_render(self):
+        for dock in self.docks.values():
+            dock.queue_render()
+
+    def do_shutdown(self):
+        if self.layout_id:
+            GLib.source_remove(self.layout_id)
+        if hasattr(self, "shortcuts"):
+            self.shortcuts.cleanup(set())
+        for dock in self.docks.values():
+            dock.close()
+        Gtk.Application.do_shutdown(self)
+
+
+class Dock:
+    def __init__(self, app, monitor):
+        self.app = app
+        self.output = monitor
+        self.config = app.config
+        self.handle = app.handle
+        self.screen = app.screen
+        self.shortcuts = app.shortcuts
+        self.catalog = app.catalog
+        self.quit = app.quit
+        self.connections = []
+        self.closed = False
         self.window = None
         self.dialog = None
         self.overview = None
@@ -38,13 +132,14 @@ class Launcher(Gtk.Application):
         self.dragged_pin = None
         self.drop_marker = None
         self.window_signals = {}
+        self.pending_bounds = set()
         self.refresh_id = 0
         self.position_id = 0
         self.compact_id = 0
         self.clock_id = 0
         self.visibility_id = 0
-        self.compact = False
-        self.expansion = 1.0
+        self.compact = self.config["fixed_compact"]
+        self.expansion = 0.0 if self.compact else 1.0
         self.resize_tick = 0
         self.manually_hidden = False
         self.auto_hidden = False
@@ -58,19 +153,9 @@ class Launcher(Gtk.Application):
         self.keep_above = None
         self.clock_labels = None
 
-    def do_activate(self):
-        if self.window:
-            self.reveal()
-            return
-
-        self.catalog = Catalog()
-        self.config.set_default_pins(self.catalog.defaults())
-        set_language(self.config["language"])
-        self.catalog_monitor = Gio.AppInfoMonitor.get()
-        self.catalog_monitor.connect("changed", self.catalog_changed)
-        self.window = Gtk.ApplicationWindow(application=self, title="xuLauncher")
-        # A focusable palette must not be managed as an ordinary tiling window.
-        self.window.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+        self.window = Gtk.ApplicationWindow(application=app, title="xuLauncher")
+        # xuGrid reads partial struts from DOCK windows on each output.
+        self.window.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.window.set_decorated(False)
         self.window.set_resizable(False)
         self.window.set_skip_taskbar_hint(True)
@@ -83,18 +168,11 @@ class Launcher(Gtk.Application):
         if visual := screen.get_rgba_visual():
             self.window.set_visual(visual)
         self.window.get_style_context().add_class("xu-window")
-        provider = Gtk.CssProvider()
-        provider.load_from_path(str(Path(__file__).with_name("dock.css")))
-        Gtk.StyleContext.add_provider_for_screen(
-            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
         self.gtk_settings = self.window.get_settings()
         for prop in ("gtk-theme-name", "gtk-application-prefer-dark-theme"):
-            self.gtk_settings.connect(f"notify::{prop}", self.apply_theme)
-        self.gtk_settings.connect("notify::gtk-enable-animations", self.update_motion_preference)
+            self.listen(self.gtk_settings, f"notify::{prop}", self.apply_theme)
+        self.listen(self.gtk_settings, "notify::gtk-enable-animations", self.update_motion_preference)
         self.window.connect("style-updated", self.apply_theme)
-        for signal in ("monitors-changed", "size-changed"):
-            screen.connect(signal, self.monitor_changed)
         self.window.connect("size-allocate", self.queue_position)
         self.window.connect("unmap", self.finish_resize)
         self.window.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
@@ -109,10 +187,13 @@ class Launcher(Gtk.Application):
         self.scroller.set_propagate_natural_width(True)
         self.scroller.set_propagate_natural_height(True)
         self.window.add(self.scroller)
-        self.panel = Gtk.Box(spacing=4)
+        self.panel = Gtk.Box(spacing=4, hexpand=True, halign=Gtk.Align.CENTER)
         self.frame = Gtk.Box()
         self.frame.get_style_context().add_class("xu-dock")
+        if self.compact:
+            self.frame.get_style_context().add_class("compact")
         self.frame.add(self.panel)
+        self.glass = Glass(self)
         self.update_panel_insets()
         self.update_motion_preference()
         self.scroller.add(self.frame)
@@ -120,16 +201,16 @@ class Launcher(Gtk.Application):
         self.scroller.show()
         self.window.realize()
         self.xid = GdkX11.X11Window.get_xid(self.window.get_window())
-        self.handle = Wnck.Handle.new(Wnck.ClientType.PAGER)
-        self.screen = self.handle.get_default_screen()
-        self.screen.force_update()
+        self.display.sync()
+        self.workarea = WorkArea(self.xid)
         for window in self.screen.get_windows():
             self.track_window(window)
-        self.screen.connect("window-opened", self.window_opened)
-        self.screen.connect("window-closed", self.window_closed)
-        self.screen.connect("active-window-changed", self.highlight_active)
+        self.listen(self.screen, "window-opened", self.window_opened)
+        self.listen(self.screen, "window-closed", self.window_closed)
+        self.listen(self.screen, "active-window-changed", self.highlight_active)
 
-        self.shortcuts = Shortcuts(self)
+        self.listen(self.screen, "active-workspace-changed", self.glass.invalidate)
+        self.listen(screen, "composited-changed", self.glass.invalidate)
         self.monitor_changed()
         self.render()
         self.update_visibility()
@@ -137,9 +218,22 @@ class Launcher(Gtk.Application):
         self.visibility_id = GLib.timeout_add(75, self.update_visibility)
         self.queue_compact()
 
-    def do_shutdown(self):
-        if hasattr(self, "shortcuts"):
-            self.shortcuts.cleanup(set())
+    def listen(self, obj, signal, callback):
+        self.connections.append((obj, obj.connect(signal, callback)))
+
+    def close(self):
+        self.closed = True
+        self.glass.stop()
+        for obj, handler in self.connections:
+            obj.disconnect(handler)
+        for xid, handlers in self.window_signals.items():
+            win = self.handle.get_window(xid)
+            if win:
+                for handler in handlers:
+                    win.disconnect(handler)
+        for widget in (self.dialog, self.overview, self.menu):
+            if widget:
+                widget.destroy()
         if self.flyout:
             self.flyout.destroy()
         if self.thumbnails:
@@ -148,7 +242,8 @@ class Launcher(Gtk.Application):
                        self.visibility_id, self.hover_id):
             if source:
                 GLib.source_remove(source)
-        Gtk.Application.do_shutdown(self)
+        self.window.destroy()
+        self.workarea.close()
 
     def toggle(self, timestamp):
         active = self.screen.get_active_window()
@@ -156,6 +251,8 @@ class Launcher(Gtk.Application):
         self.suppress_super_peek = True
         if self.dialog and self.dialog.is_visible():
             self.dialog.present_with_time(timestamp)
+        elif self.config["fixed_compact"] and not dock_active:
+            self.reveal(timestamp)
         elif (self.window.is_visible() and not self.super_peeking
               and (self.auto_hidden or self.keep_above or dock_active)):
             self.hide_dock()
@@ -179,6 +276,12 @@ class Launcher(Gtk.Application):
             self.menu.popdown()
         if self.flyout:
             self.flyout.destroy()
+        if self.config["fixed_compact"]:
+            active = self.front_window()
+            if active and not active.is_minimized():
+                timestamp = Gtk.get_current_event_time() or GdkX11.x11_get_server_time(self.window.get_window())
+                active.activate(timestamp)
+            return
         if not self.auto_hidden:
             self.manually_hidden = True
         self.reveal_until = 0
@@ -209,21 +312,15 @@ class Launcher(Gtk.Application):
             return False
         if window.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK):
             return False
-        if window.is_fullscreen():
-            return True
-        if window.is_maximized():
-            return False
-        # Borderless fullscreen games may not advertise the fullscreen state.
+        area = self.output.get_geometry()
+        scale = self.output.get_scale_factor()
         x, y, width, height = window.get_client_window_geometry()
-        for index in range(self.display.get_n_monitors()):
-            monitor = self.display.get_monitor(index)
-            area = monitor.get_geometry()
-            scale = monitor.get_scale_factor()
-            if (x <= area.x * scale and y <= area.y * scale
-                    and x + width >= (area.x + area.width) * scale
-                    and y + height >= (area.y + area.height) * scale):
-                return True
-        return False
+        if window.is_fullscreen():
+            return (x < (area.x + area.width) * scale and x + width > area.x * scale
+                    and y < (area.y + area.height) * scale and y + height > area.y * scale)
+        return (not window.is_maximized() and x <= area.x * scale and y <= area.y * scale
+                and x + width >= (area.x + area.width) * scale
+                and y + height >= (area.y + area.height) * scale)
 
     def hover_available(self):
         return (self.super_peeking or self.window.has_toplevel_focus()
@@ -236,7 +333,7 @@ class Launcher(Gtk.Application):
 
         area = monitor.get_geometry()
         _, size = self.frame.get_preferred_size()
-        width = min(size.width, area.width - 24)
+        width = area.width if self.config["background"] == "wide" else min(size.width, area.width - 24)
         height = size.height
         left, top = self.dock_origin(monitor, width, height)
         scale = monitor.get_scale_factor()
@@ -286,24 +383,30 @@ class Launcher(Gtk.Application):
                 and y + dy <= py < y + dy + self.search_button.get_allocated_height())
 
     def update_visibility(self):
+        fixed = self.config["fixed_compact"]
+        if self.closed:
+            return GLib.SOURCE_REMOVE
         if self.overview is not None:
-            if self.window.is_visible():
+            if not fixed and self.window.is_visible():
                 self.window.hide()
             return GLib.SOURCE_CONTINUE
         monitor = self.monitor()
-        auto_hidden = monitor is not None and self.overlaps_window(monitor)
-        edge_blocked = self.fullscreen_active() or not self.config["reveal_on_edge"]
+        if fixed and monitor and self.pending_bounds and self.workarea.current:
+            self.enforce_bounds(monitor)
+        auto_hidden = not fixed and monitor is not None and self.overlaps_window(monitor)
+        fullscreen = self.fullscreen_active()
+        edge_blocked = fullscreen or not self.config["reveal_on_edge"]
         super_held = (not self.shortcuts.super_grabbed
                       and bool(self.shortcuts.modifier_state() & Gdk.ModifierType.SUPER_MASK))
         if not super_held:
             self.suppress_super_peek = False
         elif self.edge_revealed:
             self.edge_revealed = False
-        above = auto_hidden or self.config["always_on_top"]
+        above = not fullscreen if fixed else (auto_hidden or self.config["always_on_top"])
         if self.keep_above != above:
             self.keep_above = above
             self.window.set_keep_above(above)
-        visible = not self.manually_hidden
+        visible = fixed or not self.manually_hidden
         px, py = self.pointer_at() if auto_hidden or self.hover_blocked else (None, None)
         if self.hover_blocked and not self.pointer_in_search(px, py):
             self.hover_blocked = False
@@ -470,15 +573,15 @@ class Launcher(Gtk.Application):
         self.flyout.destroy()
 
     def monitor(self):
-        return self.display.get_primary_monitor() or self.display.get_monitor(0)
+        return self.output
 
     def monitor_changed(self, *_):
-        if monitor := self.monitor():
-            self.scroller.set_max_content_width(max(120, monitor.get_geometry().width - 24))
+        self.pending_bounds.update(self.window_signals)
+        self.glass.configure()
         self.queue_position()
 
     def queue_position(self, *_):
-        if not self.position_id:
+        if not self.closed and not self.position_id:
             self.position_id = GLib.idle_add(self.position, True)
 
     def position(self, from_idle=False):
@@ -489,7 +592,12 @@ class Launcher(Gtk.Application):
             self.position_id = 0
         monitor = self.monitor()
         if monitor and self.window.is_visible():
-            x, y = self.dock_origin(monitor, *self.window.get_size())
+            width, height = self.window.get_size()
+            previous = self.workarea.current
+            self.workarea.update(monitor, height if self.config["fixed_compact"] else 0)
+            if previous != self.workarea.current:
+                self.pending_bounds = set(self.window_signals) if self.workarea.current else set()
+            x, y = self.dock_origin(monitor, width, height)
             self.window.move(x, y)
             if self.flyout:
                 self.position_flyout(monitor, x, y)
@@ -506,6 +614,8 @@ class Launcher(Gtk.Application):
         return False
 
     def queue_compact(self, *_):
+        if self.closed:
+            return
         if self.compact_id:
             GLib.source_remove(self.compact_id)
         self.compact_id = GLib.timeout_add(260, self.update_compact)
@@ -523,6 +633,7 @@ class Launcher(Gtk.Application):
         return GLib.SOURCE_REMOVE
 
     def set_compact(self, compact):
+        compact = self.config["fixed_compact"] or compact
         if self.compact == compact:
             return
         self.compact = compact
@@ -535,7 +646,7 @@ class Launcher(Gtk.Application):
             self.window.remove_tick_callback(self.resize_tick)
             self.resize_tick = 0
         target = 0.0 if compact else 1.0
-        if not (self.motion_enabled() and self.window.get_mapped()) or self.expansion == target:
+        if self.config["fixed_compact"] or not (self.motion_enabled() and self.window.get_mapped()) or self.expansion == target:
             self.apply_expansion(target)
             return
 
@@ -635,17 +746,59 @@ class Launcher(Gtk.Application):
         elif not dark and style.has_class("dark"):
             style.remove_class("dark")
 
-    def catalog_changed(self, *_):
-        self.catalog.refresh()
-        self.queue_render()
+    def queue_bounds(self, window, *_):
+        if self.config["fixed_compact"]:
+            self.pending_bounds.add(window.get_xid())
+
+    def enforce_bounds(self, monitor):
+        # Wait for the WM to finish a mouse drag before correcting its result.
+        pointer = self.display.get_default_seat().get_pointer()
+        root = self.window.get_screen().get_root_window()
+        mask = root.get_device_position(pointer)[-1]
+        if mask & (Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON2_MASK |
+                   Gdk.ModifierType.BUTTON3_MASK):
+            return
+        pending, self.pending_bounds = self.pending_bounds, set()
+        scale = monitor.get_scale_factor()
+        area = monitor.get_geometry()
+        top = max(area.y, monitor.get_workarea().y) * scale
+        bottom = (area.y + area.height - self.window.get_size().height) * scale
+        if bottom <= top:
+            return
+        for xid in pending:
+            win = self.handle.get_window(xid)
+            if (not win or not self.is_overview_window(win) or win.is_minimized()
+                    or win.is_fullscreen() or win.is_maximized_vertically() or win.is_shaded()):
+                continue
+            x, y, width, height = win.get_geometry()
+            if y + height <= bottom or y >= (area.y + area.height) * scale:
+                continue
+            if self.display.get_monitor_at_point((x + width // 2) // scale,
+                                                 (y + height // 2) // scale) != monitor:
+                continue
+            # Leave borderless fullscreen games alone, even without an EWMH flag.
+            cx, cy, cw, ch = win.get_client_window_geometry()
+            if (cx <= area.x * scale and cy <= area.y * scale
+                    and cx + cw >= (area.x + area.width) * scale
+                    and cy + ch >= (area.y + area.height) * scale):
+                continue
+            target_height = min(height, bottom - top)
+            flags = Wnck.WindowMoveResizeMask.Y
+            if target_height != height:
+                flags |= Wnck.WindowMoveResizeMask.HEIGHT
+            win.set_geometry(Wnck.WindowGravity.STATIC, flags,
+                             x, bottom - target_height, width, target_height)
 
     def track_window(self, window):
+        self.queue_bounds(window)
         handlers = [window.connect("state-changed", self.window_state_changed)]
+        handlers.append(window.connect("geometry-changed", self.queue_bounds))
         for signal in ("class-changed", "icon-changed", "type-changed"):
             handlers.append(window.connect(signal, self.queue_render))
         self.window_signals[window.get_xid()] = handlers
 
     def window_state_changed(self, _window, changes, _state):
+        self.queue_bounds(_window)
         if changes & Wnck.WindowState.SKIP_TASKLIST:
             self.queue_render()
         elif changes & Wnck.WindowState.MINIMIZED:
@@ -658,6 +811,7 @@ class Launcher(Gtk.Application):
             self.overview.refresh()
 
     def window_closed(self, _screen, window):
+        self.pending_bounds.discard(window.get_xid())
         for handler in self.window_signals.pop(window.get_xid(), ()):
             window.disconnect(handler)
         if self.thumbnails:
@@ -696,6 +850,9 @@ class Launcher(Gtk.Application):
         previews = {window.get_xid(): thumbnails.get(window, 640, 380)
                     for window in self.overview_windows()}
         self.overview = WindowOverview(self, monitor, active, previews)
+        self.window.set_keep_above(False)
+        self.keep_above = False
+        self.overview.set_keep_above(True)
         self.overview.connect("destroy", self.overview_closed)
         self.update_visibility()
         self.overview.show_all()
@@ -710,7 +867,7 @@ class Launcher(Gtk.Application):
 
     def queue_render(self, *_):
         # Keep the menu anchor alive until the user finishes with it.
-        if not self.refresh_id and not (self.menu or self.flyout or self.dragged_pin or self.hover_id):
+        if not self.closed and not self.refresh_id and not (self.menu or self.flyout or self.dragged_pin or self.hover_id):
             self.refresh_id = GLib.idle_add(self.render)
 
     def render(self):
@@ -772,6 +929,7 @@ class Launcher(Gtk.Application):
         button.set_focus_on_click(False)
         button.set_valign(Gtk.Align.CENTER)
         if self.config["show_clock"]:
+            button.get_style_context().add_class("clock-button")
             button.add(self.make_clock())
             button.connect("clicked", self.open_calendar)
         else:
@@ -1274,7 +1432,7 @@ class Launcher(Gtk.Application):
         if not self.save("pinned", pinned):
             return False
         self.shortcuts.sync()
-        self.queue_render()
+        self.app.queue_render()
         return True
 
     def pin(self, desktop_id):
@@ -1344,10 +1502,13 @@ class Launcher(Gtk.Application):
 
     def open_dialog(self, dialog_type, timestamp=0):
         self.edge_revealed = False
-        if self.dialog is None:
-            self.dialog = dialog_type(self)
-            self.dialog.connect("destroy", self.dialog_closed)
-            self.dialog.show_all()
+        for dock in self.app.docks.values():
+            if dock.dialog:
+                dock.dialog.present_with_time(timestamp or Gtk.get_current_event_time())
+                return
+        self.dialog = dialog_type(self)
+        self.dialog.connect("destroy", self.dialog_closed)
+        self.dialog.show_all()
         self.dialog.present_with_time(timestamp or Gtk.get_current_event_time())
 
     def dialog_closed(self, *_):
@@ -1363,6 +1524,24 @@ class Launcher(Gtk.Application):
     def apply_preference(self, key, value):
         if not self.save(key, value):
             return False
+        for dock in self.app.docks.values():
+            dock.preference_changed(key, value)
+        return True
+
+    def preference_changed(self, key, value):
+        if key == "background":
+            self.glass.configure()
+            self.queue_position()
+        if key == "fixed_compact":
+            if not value:
+                # A hidden window does not get another size allocation.
+                self.workarea.update(self.output, 0)
+                self.pending_bounds.clear()
+            self.manually_hidden = False
+            self.edge_revealed = False
+            self.finish_resize()
+            self.set_compact(value)
+            self.queue_position()
         if key == "animate_dock":
             self.update_motion_preference()
             return True

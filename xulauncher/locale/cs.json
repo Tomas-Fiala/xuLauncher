@@ -1,4 +1,8 @@
 {
+  "Dock Background": "Pozadí docku",
+  "Classic": "Klasické",
+  "Glass · Dock Width": "Sklo · šířka docku",
+  "Glass · Full Width": "Sklo · celá obrazovka",
   "Could not load settings: %s": "Nastavení se nepodařilo načíst: %s",
   "xuLauncher requires an X11 session, such as Xfce on Xubuntu.": "xuLauncher vyžaduje relaci X11, například Xfce v Xubuntu.",
   "Missing xuLauncher dependency: {error}. See README.md.": "Chybí závislost xuLauncheru: {error}. Viz README.md.",
@@ -15,6 +19,7 @@
   "Light": "Světlý",
   "Dark": "Tmavý",
   "Theme": "Motiv",
+  "Always Show Compact Dock": "Vždy zobrazovat malý dock",
   "Always on Top": "Vždy navrchu",
   "Shrink When Inactive": "Zmenšit mimo práci s dockem",
   "Animate Dock Expansion": "Animovat rozbalení docku",

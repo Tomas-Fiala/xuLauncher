@@ -1,16 +1,15 @@
 """Fullscreen window picker."""
 
-from math import ceil, sqrt
-
 from gi.repository import Gdk, Gio, Gtk, Pango
 
 from .i18n import translate
 from .thumbnails import fit_preview
+from .scatter import arrange, neighbor
 
 
 class WindowOverview(Gtk.ApplicationWindow):
     def __init__(self, launcher, monitor, active, previews):
-        super().__init__(application=launcher, title=translate("Window Overview"), decorated=False,
+        super().__init__(application=launcher.app, title=translate("Window Overview"), decorated=False,
                          skip_taskbar_hint=True, skip_pager_hint=True, modal=True)
         self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
         self.launcher = launcher
@@ -41,10 +40,9 @@ class WindowOverview(Gtk.ApplicationWindow):
 
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         layout.pack_start(self.scroll, True, True, 0)
-        self.grid = Gtk.Grid(column_spacing=16, row_spacing=16, halign=Gtk.Align.CENTER,
-                             valign=Gtk.Align.CENTER, margin_top=12, margin_bottom=12)
-        self.scroll.add(self.grid)
-        self.grid.set_focus_vadjustment(self.scroll.get_vadjustment())
+        self.canvas = Gtk.Fixed(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.scroll.add(self.canvas)
+        self.canvas.set_focus_vadjustment(self.scroll.get_vadjustment())
 
         hint = Gtk.Label(label=translate("Arrows  Select     ·     Enter  Show     ·     Esc  Close"))
         hint.get_style_context().add_class("overview-hint")
@@ -56,7 +54,7 @@ class WindowOverview(Gtk.ApplicationWindow):
         if self.selected is not None:
             previous = self.cards[self.selected][0].get_xid()
         self.selected = None
-        for child in self.grid.get_children():
+        for child in self.canvas.get_children():
             child.destroy()
         self.cards.clear()
 
@@ -68,23 +66,21 @@ class WindowOverview(Gtk.ApplicationWindow):
             self.select(index)
         else:
             empty = Gtk.Label(label=translate("No windows are open."), margin=24)
-            self.grid.add(empty)
-        self.grid.show_all()
+            self.canvas.add(empty)
+        self.canvas.show_all()
 
     def populate(self, windows):
-        available = max(120, self.monitor_area.width - 84)
-        fit = max(1, (available + 16) // 225)
-        ideal = len(windows) if len(windows) <= 3 else ceil(sqrt(len(windows)))
-        self.columns = min(fit, ideal)
-        width = min(400, (available - 16 * (self.columns - 1)) // self.columns - 22)
-        rows = ceil(len(windows) / self.columns)
-        height_per_row = (self.monitor_area.height - 114) // rows - 88
-        height = min(round(width * 0.58), max(112, height_per_row))
-        for index, window in enumerate(windows):
-            card = self.make_card(window, width, height)
-            self.grid.attach(card, index % self.columns, index // self.columns, 1, 1)
-            self.cards.append((window, card))
+        width = max(120, self.monitor_area.width - 80)
+        height = max(184, self.monitor_area.height - 138)
+        records = [(win.get_xid(), *win.get_geometry()) for win in windows]
+        self.rectangles = arrange(records, width, height)
+        self.canvas.set_size_request(width, height)
+        for window, (x, y, w, h) in zip(windows, self.rectangles):
+            card = self.make_card(window, w, h - 32)
             card.show_all()
+            _, size = card.get_preferred_size()
+            self.canvas.put(card, x + (w - size.width) // 2, y + (h - size.height) // 2)
+            self.cards.append((window, card))
 
     def make_card(self, window, width, height):
         launcher = self.launcher
@@ -102,35 +98,25 @@ class WindowOverview(Gtk.ApplicationWindow):
             details.append(workspace.get_name() or translate("Workspace {number}").format(number=workspace.get_number() + 1))
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        surface = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        surface.get_style_context().add_class("overview-preview")
-        surface.set_size_request(width, height)
         pixbuf = self.previews.get(window.get_xid())
         if pixbuf:
-            preview = Gtk.Image.new_from_pixbuf(fit_preview(pixbuf, width - 8, height - 8))
+            image = fit_preview(pixbuf, width, height)
+            preview = Gtk.Image.new_from_pixbuf(image)
+            width = image.get_width()
         else:
             preview = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DIALOG)
             preview.set_pixel_size(56)
-        surface.set_center_widget(preview)
-        content.add(surface)
-
-        row = Gtk.Box(spacing=7)
-        app_icon = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.MENU)
-        app_icon.set_pixel_size(18)
-        row.pack_start(app_icon, False, False, 0)
-        caption = Gtk.Label(label=title, xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=24)
-        row.pack_start(caption, True, True, 0)
-        content.add(row)
-        if details:
-            status = Gtk.Label(label=" · ".join(details), xalign=0, ellipsize=Pango.EllipsizeMode.END,
-                               max_width_chars=24)
-            status.get_style_context().add_class("overview-hint")
-            content.add(status)
+            preview.set_size_request(width, height)
+        content.add(preview)
+        caption = Gtk.Label(label=title, xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                            single_line_mode=True, max_width_chars=1)
+        caption.set_size_request(width, -1)
+        content.add(caption)
 
         card = Gtk.Button()
         card.get_style_context().add_class("overview-card")
         card.add(content)
-        card.set_tooltip_text(title)
+        card.set_tooltip_text(" · ".join([title, *details]))
         card.get_accessible().set_name(", ".join([title, *details]))
         card.connect("clicked", lambda *_: self.choose(window))
         return card
@@ -148,16 +134,10 @@ class WindowOverview(Gtk.ApplicationWindow):
             return False
         index = next((index for index, (_, card) in enumerate(self.cards) if card.has_focus()),
                      self.selected)
-        if key in (Gdk.KEY_Left, Gdk.KEY_Right, Gdk.KEY_Up, Gdk.KEY_Down):
-            if key == Gdk.KEY_Left:
-                target = max(0, index - 1)
-            elif key == Gdk.KEY_Right:
-                target = min(len(self.cards) - 1, index + 1)
-            elif key == Gdk.KEY_Up:
-                target = index - self.columns if index >= self.columns else index
-            else:
-                target = min(index + self.columns, len(self.cards) - 1)
-            self.select(target)
+        directions = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0),
+                      Gdk.KEY_Up: (0, -1), Gdk.KEY_Down: (0, 1)}
+        if key in directions:
+            self.select(neighbor(self.rectangles, index, *directions[key]))
             return True
         return False
 

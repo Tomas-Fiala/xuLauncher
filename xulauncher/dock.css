@@ -102,8 +102,8 @@ button.calendar-day { min-width: 24px; padding: 2px 3px; }
 
 .xu-dock.dark .date { color: #a9bacb; }
 
-window.xu-overview {
-  background-color: #111827;
+window.xu-overview, .xu-overview viewport, .xu-overview scrolledwindow {
+  background-color: #000000;
   color: #edf4ff;
 }
 
@@ -128,10 +128,6 @@ window.xu-overview {
   padding: 7px;
 }
 
-.xu-overview button.overview-card {
-  padding: 9px;
-}
-
 .xu-overview button:hover {
   background-color: #25344a;
   border-color: #566f8f;
@@ -143,18 +139,65 @@ window.xu-overview {
   outline: none;
 }
 
-.xu-overview .overview-preview {
-  background-color: #0c1524;
-  border-radius: 6px;
+.xu-overview button.overview-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+}
+
+.xu-overview button.overview-card label {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+.xu-overview button.overview-card:focus label,
+.xu-overview button.overview-card:hover label {
+  font-weight: bold;
+  text-decoration-line: underline;
 }
 
 .xu-overview scrollbar,
 .xu-overview scrollbar trough {
-  background-color: #111827;
+  background-color: #000000;
   border: none;
 }
 
 .xu-overview scrollbar slider {
   background-color: #526882;
-  border-color: #111827;
+  border-color: #000000;
 }
+
+.xu-dock.glass {
+  background-image: linear-gradient(to bottom, rgba(255,255,255,.52), rgba(235,244,255,.35));
+  background-color: transparent;
+  border-color: rgba(255,255,255,.45);
+  border-top-color: rgba(255,255,255,.82);
+  color: #0c1929;
+}
+.xu-dock.glass.dark {
+  background-image: linear-gradient(to bottom, rgba(24,33,49,.40), rgba(11,17,28,.58));
+  border-color: rgba(255,255,255,.18);
+  border-top-color: rgba(255,255,255,.38);
+  color: white;
+}
+.xu-dock.glass.wide {
+  border-radius: 0;
+  border-left-color: transparent;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+.xu-dock.glass button.clock-button {
+  background-color: rgba(255,255,255,.52);
+  border-color: rgba(255,255,255,.34);
+}
+.xu-dock.glass.dark button.clock-button {
+  background-color: rgba(0,0,0,.42);
+  border-color: rgba(255,255,255,.13);
+}
+.xu-dock.glass .date { color: inherit; }
+.xu-dock.glass button.clock-button:hover { border-color: currentColor; }
+.xu-dock.glass .window-dot { background-color: #00483c; }
+.xu-dock.glass.dark .window-dot { background-color: #90ffdf; }

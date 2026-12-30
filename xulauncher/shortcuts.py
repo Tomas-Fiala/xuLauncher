@@ -116,18 +116,21 @@ class Shortcuts:
         if shortcut in self.routes:
             desktop_id = self.routes[shortcut]
             timestamp = Keybinder.get_current_event_time()
+            if not self.launcher.docks:
+                return
+            dock = self.launcher.target()
             if desktop_id is DOCK:
-                self.launcher.toggle(timestamp)
+                dock.toggle(timestamp)
             elif desktop_id == SEARCH:
-                self.launcher.open_search(timestamp)
+                dock.open_search(timestamp)
             elif desktop_id == OVERVIEW:
-                self.launcher.toggle_overview(timestamp)
+                dock.toggle_overview(timestamp)
             elif desktop_id == MINIMIZE:
-                self.launcher.minimize_active()
+                dock.minimize_active()
             elif desktop_id in NAVIGATION_KEYS:
-                self.launcher.navigate_dock(desktop_id, timestamp, super_held=True)
+                dock.navigate_dock(desktop_id, timestamp, super_held=True)
             else:
-                self.launcher.open_item(desktop_id, timestamp, shortcut=shortcut)
+                dock.open_item(desktop_id, timestamp, shortcut=shortcut)
 
     def cleanup(self, keep):
         for shortcut in self.registered.keys() - keep:
