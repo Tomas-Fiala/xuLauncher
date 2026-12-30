@@ -9,7 +9,7 @@ xuLauncher is a GTK dock for Xubuntu and other X11 desktops. It sits at the cent
 Download the `.deb` from the [releases page](https://github.com/Tomas-Fiala/xuLauncher/releases), then run this command in the download directory with the matching version.
 
 ```bash
-sudo apt install ./xulauncher_0.4.0~beta6_all.deb
+sudo apt install ./xulauncher_0.4.0_all.deb
 ```
 
 In an X11 session, open **xuLauncher** from the application menu or run `xulauncher`. The dock requires GTK 3 and libwnck 43 or newer.

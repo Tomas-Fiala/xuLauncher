@@ -9,7 +9,7 @@ Nativní spodní dock pro Xubuntu a další prostředí s kompatibilním správc
 Stáhněte [balíček `.deb` ze stránky vydání](https://github.com/Tomas-Fiala/xuLauncher/releases). V adresáři se staženým balíčkem spusťte příkaz s odpovídající verzí:
 
 ```bash
-sudo apt install ./xulauncher_0.4.0~beta6_all.deb
+sudo apt install ./xulauncher_0.4.0_all.deb
 ```
 
 V grafické relaci X11 potom otevřete **xuLauncher** z nabídky aplikací nebo spusťte `xulauncher` v terminálu.

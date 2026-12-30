@@ -1,5 +1,5 @@
 Package: xulauncher
-Version: 0.4.0~beta6
+Version: 0.4.0
 Section: x11
 Priority: optional
 Architecture: all

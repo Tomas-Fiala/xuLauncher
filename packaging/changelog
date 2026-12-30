@@ -1,4 +1,4 @@
-xulauncher (0.4.0~beta6) unstable; urgency=medium
+xulauncher (0.4.0) stable; urgency=medium
 
   * Add a frosted wallpaper background in dock and monitor widths.
   * Use borderless previews and white captions on a black background.
